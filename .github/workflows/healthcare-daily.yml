@@ -1,24 +1,6 @@
 name: Healthcare daily review
 
 on:
-  schedule:
-    # 23:30 UTC = 07:30 Asia/Shanghai on the following day.
-    # The US job is aligned by the report's exchange calendar and therefore
-    # runs Tuesday-Saturday Beijing time for Monday-Friday US sessions.
-    - cron: "30 23 * * 1-5"
-    # 10:30 UTC = 18:30 Asia/Shanghai on the same day.
-    - cron: "30 10 * * 1-5"
-  workflow_dispatch:
-    inputs:
-      session:
-        description: "Report session"
-        required: true
-        default: "both"
-        type: choice
-        options:
-          - us
-          - ah
-          - both
   push:
     paths:
       - "src/healthcare/**"
@@ -130,21 +112,6 @@ jobs:
           if [ "$us_rc" -ne 0 ] || [ "$ah_rc" -ne 0 ] || [ "$us_gate" -ne 0 ] || [ "$ah_gate" -ne 0 ]; then
             exit 1
           fi
-      - name: Email one-time deployment-check samples
-        if: success() && github.event_name == 'push' && contains(github.event.head_commit.message, '[deploy-check]') && !contains(github.event.head_commit.message, '[deploy-full]')
-        env:
-          EMAIL_SENDER: ${{ secrets.EMAIL_SENDER }}
-          EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
-          EMAIL_RECEIVERS: ${{ secrets.EMAIL_RECEIVERS }}
-          EMAIL_SMTP_HOST: ${{ secrets.EMAIL_SMTP_HOST }}
-          EMAIL_SMTP_PORT: ${{ secrets.EMAIL_SMTP_PORT }}
-          EMAIL_SMTP_MODE: ${{ secrets.EMAIL_SMTP_MODE }}
-        run: |
-          # Reports were generated with --no-email and passed the real-market
-          # smoke gate above.  Send those exact small-sample artifacts only for
-          # the explicitly marked deployment commit; ordinary pushes never mail.
-          python scripts/healthcare_email.py --report-dir "$REPORT_ROOT/real-smoke-us" --session us --subject-prefix "[部署验收样本]"
-          python scripts/healthcare_email.py --report-dir "$REPORT_ROOT/real-smoke-ah" --session ah --subject-prefix "[部署验收样本]"
       - name: Upload real market smoke reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -155,17 +122,9 @@ jobs:
           retention-days: 14
   us:
     name: US morning review
-    # Scheduled US reports run only from the 23:30 UTC schedule. Manual
-    # dispatch can explicitly request us or both.
     needs: offline-validation
-    if: >-
-      always() &&
-      (
-        (github.event_name == 'schedule' && github.event.schedule == '30 23 * * 1-5') ||
-        (github.event_name == 'workflow_dispatch' && (inputs.session == 'us' || inputs.session == 'both')) ||
-        (github.event_name == 'push' && contains(github.event.head_commit.message, '[deploy-full]'))
-      ) &&
-      (github.event_name != 'push' || needs.offline-validation.result == 'success')
+    # Paused; keep the report implementation for possible future restoration.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -217,14 +176,8 @@ jobs:
   ah:
     name: A/H evening review
     needs: offline-validation
-    if: >-
-      always() &&
-      (
-        (github.event_name == 'schedule' && github.event.schedule == '30 10 * * 1-5') ||
-        (github.event_name == 'workflow_dispatch' && (inputs.session == 'ah' || inputs.session == 'both')) ||
-        (github.event_name == 'push' && contains(github.event.head_commit.message, '[deploy-full]'))
-      ) &&
-      (github.event_name != 'push' || needs.offline-validation.result == 'success')
+    # Paused; keep the report implementation for possible future restoration.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
